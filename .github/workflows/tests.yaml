@@ -8,6 +8,12 @@ on:
     branches:
     - main
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -40,27 +46,34 @@ jobs:
 
       - name: 🔍 Type check
         continue-on-error: true
-        run: uv run pyrefly check
+        run: uv run pyright check
 
-  pytest:
-    name: specification-tests 
-    runs-on: ubuntu-latest
-
+  test:
+    name: ✅ Unit test (py${{ matrix.python-version }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     steps:
-      - uses: actions/checkout@<SHA_CHECKOUT>
-
-      - name: "Set up Python"
+      - name: 👩‍💻 Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version-file: "pyproject.toml"
+          persist-credentials: false
 
-      - name: Install uv
+      - name: 🐍 Install uv
         uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
-        with:
-          enable-cache: true
-      - name: Install the project
-        run: uv sync --locked --all-extras --dev
 
-      - name: Run tests
-        # For example, using `pytest`
-        run: uv run pytest 
+      - name: 🐍 Set up Python
+        run: uv python install "$UV_PYTHON"
+
+      - name: 📦 Install deps
+        run: uv sync --group dev --group cli
+
+      - name: ✅ Unit Test
+        run: uv run pytest --show-capture=all
