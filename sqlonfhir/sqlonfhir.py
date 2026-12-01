@@ -200,23 +200,33 @@ def normalize(view, constants):
         view = move_functions(
             view, "select", current_functions - {"forEach", "select", "forEachOrNull"}
         )
-        view["select"] = [normalize(selection, constants) for selection in view["select"]]
+        view["select"] = [
+            normalize(selection, constants) for selection in view["select"]
+        ]
     elif "select" in view:
         view = move_functions(view, "select", current_functions - {"select"})
-        view["select"] = [normalize(selection, constants) for selection in view["select"]]
+        view["select"] = [
+            normalize(selection, constants) for selection in view["select"]
+        ]
         if "where" in view:
             for where_clause in view["where"]:
-                where_clause["path"] = replace_constants(where_clause["path"], constants)
+                where_clause["path"] = replace_constants(
+                    where_clause["path"], constants
+                )
     # if unionAll and column are present make sure it is evaluated as row_product(unionAll + column)
     # instead of union_all(column()). We also require select() to make sure both get evaluated
     # and union_all doesn't take precedence
     elif "unionAll" in view and "column" in view:
         view["select"] = []
         view = move_functions(view, "select", current_functions - {"select"})
-        view["select"] = [normalize(selection, constants) for selection in view["select"]]
+        view["select"] = [
+            normalize(selection, constants) for selection in view["select"]
+        ]
     elif "unionAll" in view:
         view = move_functions(view, "unionAll", current_functions - {"unionAll"})
-        view["unionAll"] = [normalize(selection, constants) for selection in view["unionAll"]]
+        view["unionAll"] = [
+            normalize(selection, constants) for selection in view["unionAll"]
+        ]
         validate_union_all(view["unionAll"])
     elif "column" in view:
         for column in view["column"]:
