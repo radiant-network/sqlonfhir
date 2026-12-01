@@ -73,7 +73,7 @@ jobs:
         run: uv python install "$UV_PYTHON"
 
       - name: 📦 Install deps
-        run: uv sync --group dev --group cli
+        run: uv sync --group dev 
 
       - name: ✅ Unit Test
         run: uv run pytest --show-capture=all
