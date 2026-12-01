@@ -8,27 +8,72 @@ on:
     branches:
     - main
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  pytest:
-    name: specification-tests 
-    runs-on: ubuntu-latest
-
+  lint:
+    name: 🚨 Lint code
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
-      - name: "Set up Python"
-        uses: actions/setup-python@v5
+      - name: 👩‍💻 Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version-file: "pyproject.toml"
+          persist-credentials: false
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v6
+      - name: 🐍 Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+
+      - name: 🐍 Set up Python
+        run: uv python install
+
+      - name: 📦 Install deps
+        run: uv sync --group dev
+
+      - name: 🎨 Format check
+        run: uv run ruff format --check
+
+      - name: 🚨 Lint code
+        continue-on-error: true
+        run: uv run ruff check
+
+      - name: 🔍 Type check
+        continue-on-error: true
+        run: uv run pyright check
+
+  test:
+    name: ✅ Unit test (py${{ matrix.python-version }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
+    steps:
+      - name: 👩‍💻 Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          enable-cache: true
-      - name: Install the project
-        run: uv sync --locked --all-extras --dev
+          persist-credentials: false
 
-      - name: Run tests
-        # For example, using `pytest`
-        run: uv run pytest 
+      - name: 🐍 Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+
+      - name: 🐍 Set up Python
+        run: uv python install "$UV_PYTHON"
+
+      - name: 📦 Install deps
+        run: uv sync --group dev 
+
+      - name: ✅ Unit Test
+        run: uv run pytest --show-capture=all
